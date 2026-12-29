@@ -13,20 +13,42 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.yourname.todopro"
+      "bundleIdentifier": "com.todopro.app"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#5B4CF6"
       },
-      "package": "com.yourname.todopro"
+      "package": "com.todopro.app",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
-    ]
+      "expo-font",
+      "./plugins/withAndroidHardening",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/alarm_1.mp3",
+            "./assets/sounds/alarm_2.mp3",
+            "./assets/sounds/alarm_3.mp3"
+          ]
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5d1a20ec-f5c6-4811-a6ed-37a6c40d3184"
+      }
+    }
   }
 }

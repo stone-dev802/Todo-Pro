@@ -74,15 +74,15 @@ export const darkTheme: ColorScheme = {
 };
 
 export const CATEGORIES = [
-  { id: 'personal', label: 'Perso',   emoji: '🏠' },
-  { id: 'work',     label: 'Travail', emoji: '💼' },
-  { id: 'shopping', label: 'Courses', emoji: '🛒' },
-  { id: 'health',   label: 'Santé',   emoji: '💪' },
-  { id: 'other',    label: 'Autre',   emoji: '📌' },
+  { id: 'personal', label: 'Perso', icon: 'person-outline' },
+  { id: 'work', label: 'Travail', icon: 'briefcase-outline' },
+  { id: 'shopping', label: 'Courses', icon: 'cart-outline' },
+  { id: 'health', label: 'Santé', icon: 'fitness-outline' },
+  { id: 'other', label: 'Autre', icon: 'folder-open-outline' },
 ] as const;
 
 export const PRIORITIES = [
-  { id: 'high',   label: 'Haute',   icon: '🔴' },
-  { id: 'medium', label: 'Moyenne', icon: '🟡' },
-  { id: 'low',    label: 'Basse',   icon: '🟢' },
+  { id: 'high', label: 'Haute', icon: 'flag' },
+  { id: 'medium', label: 'Moyenne', icon: 'remove-circle-outline' },
+  { id: 'low', label: 'Basse', icon: 'arrow-down-circle-outline' },
 ] as const;

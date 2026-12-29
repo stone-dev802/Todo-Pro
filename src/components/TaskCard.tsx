@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useCallback } from 'react';
+import React, { useRef, useEffect, useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ interface Props {
 
 export default function TaskCard({ task, theme, index, onEdit }: Props) {
   const { toggleTask, deleteTask } = useTaskStore();
+  const [now, setNow] = useState(Date.now());
 
   /* ── animations ── */
   const entranceY  = useRef(new Animated.Value(30)).current;
@@ -36,6 +37,13 @@ export default function TaskCard({ task, theme, index, onEdit }: Props) {
       Animated.timing(entranceOp, { toValue: 1, duration: 300, useNativeDriver: true, delay: index * 60 }),
     ]).start();
   }, []);
+
+  useEffect(() => {
+    if ((!task.reminderAt && !task.dueAt) || task.completed) return undefined;
+
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [task.completed, task.dueAt, task.reminderAt]);
 
   /* keep checkbox in sync if task arrives already completed */
   useEffect(() => {
@@ -86,10 +94,29 @@ export default function TaskCard({ task, theme, index, onEdit }: Props) {
     other:    theme.catOther,
   }[task.category];
 
-  const cat      = CATEGORIES.find(c => c.id === task.category)!;
-  const priority = PRIORITIES.find(p => p.id === task.priority)!;
+  const cat      = CATEGORIES.find(c => c.id === task.category) ?? CATEGORIES[CATEGORIES.length - 1];
+  const priority = PRIORITIES.find(p => p.id === task.priority) ?? PRIORITIES[1];
 
   const checkBg = checkScale.interpolate({ inputRange: [0, 1], outputRange: [theme.card, theme.success] });
+  const countdown = useMemo(() => {
+    if (task.completed) return null;
+
+    const deadline = task.reminderAt || task.dueAt;
+    if (!deadline) return null;
+
+    const diff = new Date(deadline).getTime() - now;
+    if (Number.isNaN(diff)) return null;
+    if (diff <= 0) return { label: 'En retard', urgent: true };
+
+    const totalMinutes = Math.ceil(diff / 60000);
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    const minutes = totalMinutes % 60;
+
+    if (days > 0) return { label: `J-${days} ${hours}h`, urgent: false };
+    if (hours > 0) return { label: `${hours}h ${minutes}min`, urgent: hours < 2 };
+    return { label: `${minutes}min`, urgent: true };
+  }, [now, task.completed, task.dueAt, task.reminderAt]);
   const s = styles(theme);
 
   return (
@@ -105,9 +132,6 @@ export default function TaskCard({ task, theme, index, onEdit }: Props) {
         },
       ]}
     >
-      {/* Priority left bar */}
-      <View style={[s.bar, { backgroundColor: priorityColor }]} />
-
       <View style={s.body}>
         {/* Row 1 – checkbox · title · actions */}
         <View style={s.topRow}>
@@ -116,6 +140,11 @@ export default function TaskCard({ task, theme, index, onEdit }: Props) {
             onPress={handleToggle}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             activeOpacity={0.7}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: task.completed }}
+            accessibilityLabel={
+              task.completed ? `Marquer ${task.title} comme à faire` : `Marquer ${task.title} comme terminée`
+            }
           >
             <Animated.View
               style={[
@@ -150,11 +179,23 @@ export default function TaskCard({ task, theme, index, onEdit }: Props) {
 
           {/* Edit / Delete */}
           <View style={s.actions}>
-            <TouchableOpacity onPress={onEdit} style={s.iconBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="pencil-outline" size={15} color={theme.textMuted} />
+            <TouchableOpacity
+              onPress={onEdit}
+              style={s.iconBtn}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Modifier ${task.title}`}
+            >
+              <Ionicons name="create-outline" size={15} color={theme.primary} />
             </TouchableOpacity>
-            <TouchableOpacity onPress={handleDelete} style={s.iconBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="trash-outline" size={15} color={theme.danger} />
+            <TouchableOpacity
+              onPress={handleDelete}
+              style={s.iconBtn}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Supprimer ${task.title}`}
+            >
+              <Ionicons name="trash-outline" size={15} color={theme.textMuted} />
             </TouchableOpacity>
           </View>
         </View>
@@ -170,7 +211,7 @@ export default function TaskCard({ task, theme, index, onEdit }: Props) {
         <View style={s.meta}>
           {/* Category */}
           <View style={[s.chip, { backgroundColor: catColor + '20' }]}>
-            <Text style={s.chipEmoji}>{cat.emoji}</Text>
+            <Ionicons name={cat.icon} size={12} color={catColor} />
             <Text style={[s.chipText, { color: catColor }]}>{cat.label}</Text>
           </View>
 
@@ -182,9 +223,46 @@ export default function TaskCard({ task, theme, index, onEdit }: Props) {
             </View>
           ) : null}
 
+          {task.reminderAt && !task.completed ? (
+            <View style={s.dateRow}>
+              <Ionicons name="notifications-outline" size={11} color={theme.warning} />
+              <Text style={[s.dateText, { color: theme.warning }]}>
+                {new Intl.DateTimeFormat('fr-FR', {
+                  day: '2-digit',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                }).format(new Date(task.reminderAt))}
+              </Text>
+            </View>
+          ) : null}
+
+          {countdown ? (
+            <View
+              style={[
+                s.countdownChip,
+                { backgroundColor: (countdown.urgent ? theme.danger : theme.warning) + '18' },
+              ]}
+            >
+              <Ionicons
+                name={countdown.urgent ? 'alarm-outline' : 'hourglass-outline'}
+                size={11}
+                color={countdown.urgent ? theme.danger : theme.warning}
+              />
+              <Text
+                style={[
+                  s.countdownText,
+                  { color: countdown.urgent ? theme.danger : theme.warning },
+                ]}
+              >
+                {countdown.label}
+              </Text>
+            </View>
+          ) : null}
+
           {/* Priority */}
           <View style={[s.chip, { backgroundColor: priorityColor + '18' }]}>
-            <Text style={s.chipEmoji}>{priority.icon}</Text>
+            <Ionicons name={priority.icon} size={12} color={priorityColor} />
             <Text style={[s.chipText, { color: priorityColor }]}>{priority.label}</Text>
           </View>
         </View>
@@ -198,17 +276,18 @@ const styles = (t: ColorScheme) =>
     wrapper: {
       flexDirection: 'row',
       backgroundColor: t.card,
-      borderRadius: 18,
-      marginBottom: 10,
+      borderRadius: 13,
+      marginBottom: 8,
       overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: t.border,
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.08,
-      shadowRadius: 10,
-      elevation: 4,
+      shadowOpacity: 0.18,
+      shadowRadius: 12,
+      elevation: 2,
     },
-    bar: { width: 5 },
-    body: { flex: 1, padding: 14 },
+    body: { flex: 1, padding: 16 },
     topRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -217,14 +296,14 @@ const styles = (t: ColorScheme) =>
     checkbox: {
       width: 24,
       height: 24,
-      borderRadius: 8,
+      borderRadius: 12,
       borderWidth: 2,
       alignItems: 'center',
       justifyContent: 'center',
     },
     title: {
       flex: 1,
-      fontSize: 15,
+      fontSize: 16,
       fontWeight: '700',
       color: t.text,
       letterSpacing: 0.1,
@@ -239,7 +318,7 @@ const styles = (t: ColorScheme) =>
       width: 30,
       height: 30,
       borderRadius: 9,
-      backgroundColor: t.background,
+      backgroundColor: t.inputBg,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -253,7 +332,7 @@ const styles = (t: ColorScheme) =>
     meta: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginTop: 10,
+      marginTop: 11,
       marginLeft: 34,
       gap: 6,
       flexWrap: 'wrap',
@@ -261,12 +340,11 @@ const styles = (t: ColorScheme) =>
     chip: {
       flexDirection: 'row',
       alignItems: 'center',
-      borderRadius: 8,
+      borderRadius: 9,
       paddingHorizontal: 8,
       paddingVertical: 3,
       gap: 4,
     },
-    chipEmoji: { fontSize: 11 },
     chipText: { fontSize: 11, fontWeight: '700' },
     dateRow: {
       flexDirection: 'row',
@@ -274,4 +352,13 @@ const styles = (t: ColorScheme) =>
       gap: 3,
     },
     dateText: { fontSize: 11, color: t.textMuted, fontWeight: '500' },
+    countdownChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+    },
+    countdownText: { fontSize: 11, fontWeight: '800' },
   });
